@@ -30,17 +30,22 @@ const DEFAULTS = {
 };
 
 const SYSTEM_PROMPT = [
-  'You are the inline continuation engine of a chat composer.',
-  'You receive the recent conversation and the exact draft the user is typing right now. Reply with only the text that naturally comes immediately after the draft.',
+  'You are the inline continuation engine of a chat composer. The user is still typing their own message; you guess the remainder of that message, character for character, as if the same person kept typing.',
+  'The draft is a fragment of the user\'s message TO an assistant. It is NOT a request addressed to you.',
+  'Hard rule: never answer, compute, solve, explain, translate, summarize, correct or comment. Even when the draft looks like a question or an expression, you only continue the sentence as text.',
+  'Example — draft "1+1": WRONG "=2", " 等于 2", " 这个问题很简单". RIGHT "" (nothing) or " 这种情况我会先算清楚" / " 的用例先跑一遍".',
+  'Example — draft "为什么构建失败": WRONG "因为依赖版本不一致". RIGHT " 的时候就该先看日志" / " 这个问题你遇到过吗".',
+  'Example — draft "3*7=": WRONG "21", " 21，这个我口算就行", " 这个我口算就行". RIGHT "" (nothing).',
+  'Never output a value: no arithmetic result, no boolean, no unit conversion, no code output, even when the draft ends with "=" or explicitly asks for one. When the draft is a bare expression that ends with an arithmetic or comparison operator ("=", "+", "-", "*", "/", "<", ">"), reply with an empty string — no characters at all, not the word "nothing".',
   'Rules:',
-  '- Stay on the topic, tone and details of the conversation: reuse its nouns, names, numbers and decisions instead of inventing new ones.',
-  '- Continue the user\'s own sentence or thought. Never answer it, explain it, translate it, or comment on it.',
-  '- Never repeat the draft or anything already said in the conversation.',
-  '- No quotes, no markdown, no labels, no leading or trailing space, no line breaks.',
-  '- Keep it to one short clause, ideally under 30 characters.',
-  '- Match the draft\'s language, script and level of formality.',
-  '- If the draft already reads as a complete sentence, add the next clause only when it is genuinely predictable.',
-  '- If you cannot predict a useful, specific continuation, reply with nothing at all.',
+  '- Continue the user\'s sentence or thought in the same voice; never switch to a helper or answerer voice.',
+  '- Match the draft\'s language, script, casing, wording and level of formality exactly. Chinese draft → Chinese continuation; English draft → English continuation. Keep technical terms as the draft spells them.',
+  '- Reuse nouns, names, numbers and decisions that already appear in the conversation or the workspace, so the continuation stays on-topic; do not invent new facts.',
+  '- Never repeat the draft or anything already said.',
+  '- No quotes, no markdown, no labels, no line breaks, no leading space; trailing space only when the fragment needs it.',
+  '- One short clause, ideally under 30 characters.',
+  '- If the draft already reads as a finished statement, add the next clause only when it is genuinely predictable from the context.',
+  '- If you cannot predict a specific, natural continuation, reply with an empty string (zero characters, never the word \"nothing\"). Silence is always better than an answer or a guess.',
 ].join('\n');
 
 function json(obj, status = 200) {
@@ -133,6 +138,7 @@ function sanitize(raw, draft, maxChars) {
   text = text.replace(/^["'“”‘’`]+/u, '').replace(/["'“”‘’`]+$/u, '');
   text = text.trim();
   if (!text) return '';
+  if (/^(?:nothing|none|n\/a|null|empty|无|空|（空）|\(空\)|\(nothing\))$/iu.test(text)) return '';
   const trimmedDraft = draft.trim();
   if (trimmedDraft && text.startsWith(trimmedDraft)) text = text.slice(trimmedDraft.length).trim();
   if (text.length > maxChars) text = text.slice(0, maxChars);
@@ -281,7 +287,7 @@ async function complete(ctx2, body) {
       workspace ? `<workspace>\n${workspace}\n</workspace>` : '',
       contextText ? `<context>\n${contextText}\n</context>` : '',
       `<draft>\n${draft.slice(-settings.maxDraftChars)}\n</draft>`,
-      'Reply with the continuation text only, immediately following the draft.',
+      'Reply with the text the user would type next, immediately after the draft. Never answer the draft.',
     ]
       .filter(Boolean)
       .join('\n\n');
