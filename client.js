@@ -267,6 +267,53 @@ window.__ModuleLoader__.load({
       );
     }
 
+    const VERSION = '0.3.0';
+    const REPO_SLUG = 'KunKun24/dsh-ghost-input';
+
+    function compareVersions(a, b) {
+      const pa = String(a || '').replace(/^v/, '').split('.').map((x) => Number(x) || 0);
+      const pb = String(b || '').replace(/^v/, '').split('.').map((x) => Number(x) || 0);
+      for (let i = 0; i < 3; i += 1) {
+        const d = (pa[i] || 0) - (pb[i] || 0);
+        if (d) return d > 0 ? 1 : -1;
+      }
+      return 0;
+    }
+
+    /** 面板打开时比对 GitHub 最新 Release；失败静默，不影响续写。 */
+    function UpdateBadge() {
+      const [latest, setLatest] = React.useState('');
+      React.useEffect(() => {
+        const key = 'dsh-update:' + REPO_SLUG;
+        try {
+          const cached = JSON.parse(window.localStorage.getItem(key) || 'null');
+          if (cached && Date.now() - cached.at < 6 * 3600 * 1000) {
+            if (compareVersions(cached.latest, VERSION) > 0) setLatest(cached.latest);
+            return;
+          }
+        } catch {}
+        fetch('https://api.github.com/repos/' + REPO_SLUG + '/releases/latest', {
+          headers: { accept: 'application/vnd.github+json' },
+        }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+          const tag = String((d && d.tag_name) || '').replace(/^v/, '');
+          if (!tag) return;
+          try { window.localStorage.setItem(key, JSON.stringify({ at: Date.now(), latest: tag })); } catch {}
+          if (compareVersions(tag, VERSION) > 0) setLatest(tag);
+        }).catch(() => {});
+      }, []);
+      if (!latest) return null;
+      return h('a', {
+        href: 'https://github.com/' + REPO_SLUG + '/releases/latest',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        style: {
+          display: 'inline-block', marginTop: 8, fontSize: 11.5, padding: '2px 8px',
+          borderRadius: 999, textDecoration: 'none', color: '#1a7f37',
+          background: 'rgba(46,160,67,.12)', border: '1px solid rgba(46,160,67,.3)',
+        },
+      }, 'v' + latest + ' 可用');
+    }
+
     function SettingsPanel() {
       const t = copy();
       const [config, setConfig] = React.useState(null);
@@ -333,6 +380,7 @@ window.__ModuleLoader__.load({
 
       const body = config
         ? h('div', null,
+            h(UpdateBadge, null),
             h(Row, { title: t.enabled[0], hint: t.enabled[1] },
               h(Switch, { checked: !!config.enabled, onChange: (value) => save({ enabled: value }) })
             ),

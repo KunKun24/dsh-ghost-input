@@ -2,7 +2,7 @@
 
 [**简体中文**](README.md) · [English](README.en.md)
 
-![version](https://img.shields.io/badge/version-0.2.4-blue)
+![version](https://img.shields.io/badge/version-0.3.0-blue)
 ![license](https://img.shields.io/badge/license-MIT-2ea44f)
 ![dsh](https://img.shields.io/badge/DSH-%E2%89%A50.2.0--rc.2-6f42c1)
 ![AIGC](https://img.shields.io/badge/AIGC-assisted-ff9f43)
@@ -26,6 +26,7 @@
 - **收下 / 丢弃**：`Tab` 收下并落光标到末尾；`Esc`、继续打字、移动光标、切会话立即丢弃
 - **只在该出现时出现**：光标在草稿末尾、无选中、非输入法拼写中；`/` 与 `@` 开头跳过
 - **手机可用**：接受方式切到「手机（轻点）」后，点灰字即收下，输入框上方还有 `⇥ 补全` 药丸（点收下、长按丢弃）
+- **更新提示**：参数设置面板顶部比对 GitHub 最新 Release（失败静默）
 - **可以关**：参数设置里一键关闭，不再向模型发任何请求
 - **结果缓存**：同一草稿 45 秒内复用，不会每次停顿都请求
 
