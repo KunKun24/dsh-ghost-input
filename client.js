@@ -714,10 +714,10 @@ window.__ModuleLoader__.load({
         const badgeWidth = badge.getBoundingClientRect().width || 30;
         const tapWidth = Math.max(44, Math.round(width + badgeWidth + 16));
         tap.hidden = false;
-        tap.style.left = `${Math.round(ghostRect.left - 4)}px`;
-        tap.style.top = `${Math.round(ghostRect.top - 3)}px`;
-        tap.style.width = `${tapWidth}px`;
-        tap.style.height = `${Math.round(ghostRect.height + 6)}px`;
+        tap.style.left = `${Math.round(ghostRect.left - 8)}px`;
+        tap.style.top = `${Math.round(ghostRect.top - 6)}px`;
+        tap.style.width = `${tapWidth + 4}px`;
+        tap.style.height = `${Math.max(44, Math.round(ghostRect.height + 12))}px`;
         pill.hidden = false;
 
         const card = state.anchor.closest('[data-composer-card]') || state.anchor;
