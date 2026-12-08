@@ -22,6 +22,7 @@
 
 ## 功能
 
+- **最多两行**：一行放不下时自动折到第二行；键帽跟着移到第二行末尾，超过两行按宽度截断
 - **行内续写**：灰字接在光标后，最多显示约 80 字；光标停在草稿末尾时较长的续写会折成两行，光标在句中则按行宽截断
 - **轻提示**：灰字后浮一个小 `Tab` 键帽（可改成任意文字），提示按键收下
 - **收下 / 丢弃**：`Tab` 收下并落光标到末尾；`Esc`、继续打字、移动光标、切会话立即丢弃
@@ -36,7 +37,7 @@
 **方式一：Release 包（推荐）**
 
 ```bash
-dsh plugin --profile web add https://github.com/KunKun24/dsh-ghost-input/releases/download/v0.2.4/dsh-ghost-input-0.2.4.tgz
+dsh plugin --profile web add https://github.com/KunKun24/dsh-ghost-input/releases/latest/download/dsh-ghost-input.tgz
 ```
 
 **方式二：本地源码**

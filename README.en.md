@@ -35,7 +35,7 @@ It continues **your sentence**, not the next thing you should ask, and it reads 
 **Option 1 — release tarball (recommended)**
 
 ```bash
-dsh plugin --profile web add https://github.com/KunKun24/dsh-ghost-input/releases/download/v0.2.4/dsh-ghost-input-0.2.4.tgz
+dsh plugin --profile web add https://github.com/KunKun24/dsh-ghost-input/releases/latest/download/dsh-ghost-input.tgz
 ```
 
 **Option 2 — local source**
