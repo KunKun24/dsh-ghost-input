@@ -15,6 +15,8 @@ window.__ModuleLoader__.load({
     const STYLE_ID = 'dsh-ghost-input-style';
     /** Room kept after the caret for the Tab key cap before the text is clipped. */
     const BADGE_SPACE = 46;
+    /** Minimum room (px) worth painting the continuation on the caret's line. */
+    const MIN_SUFFIX = 40;
     const TOUCH_HINT = '轻点';
 
     /** True on phones/tablets, where no physical Tab key exists. */
@@ -22,12 +24,16 @@ window.__ModuleLoader__.load({
       && window.matchMedia('(pointer: coarse)').matches;
 
     const CSS = [
-      '[data-composer-input] p[data-ghost-suffix]::after{',
-      'content:attr(data-ghost-suffix) !important;',
-      'color:color-mix(in srgb, var(--dsw-alias-label-tertiary,#8b93a7) 55%, transparent) !important;',
+      '[data-ghost-suffix]{',
+      'position:fixed;',
       'pointer-events:none;',
       'white-space:pre;',
+      'user-select:none;',
+      'overflow:hidden;',
+      'color:color-mix(in srgb, var(--dsw-alias-label-tertiary,#8b93a7) 55%, transparent);',
+      'z-index:2147483000;',
       '}',
+      '[data-ghost-suffix][hidden]{display:none}',
       '[data-ghost-tab]{',
       'position:fixed;',
       'display:inline-flex;align-items:center;justify-content:center;',
@@ -523,6 +529,7 @@ window.__ModuleLoader__.load({
         composing: false,
         seq: 0,
         enabled: true,
+        layout: null,
       };
 
       const style = document.createElement('style');
@@ -561,6 +568,11 @@ window.__ModuleLoader__.load({
       measureEl.setAttribute('data-ghost-measure', '');
       document.body.append(measureEl);
 
+      const suffixEl = document.createElement('span');
+      suffixEl.setAttribute('data-ghost-suffix', '');
+      suffixEl.hidden = true;
+      document.body.append(suffixEl);
+
       /** Width of `text` when rendered with the paragraph's own font. */
       const measure = (paragraph, text) => {
         if (!text) return 0;
@@ -571,6 +583,45 @@ window.__ModuleLoader__.load({
         measureEl.style.letterSpacing = computed.letterSpacing;
         measureEl.textContent = text;
         return measureEl.getBoundingClientRect().width;
+      };
+
+      /** Longest prefix of `text` that wraps into at most `maxLines` lines at `width`. */
+      const fitWrapped = (paragraph, text, width, lineHeight, maxLines) => {
+        if (!text || width < 80) return '';
+        const computed = window.getComputedStyle(paragraph);
+        measureEl.style.fontFamily = computed.fontFamily;
+        measureEl.style.fontSize = computed.fontSize;
+        measureEl.style.fontWeight = computed.fontWeight;
+        measureEl.style.letterSpacing = computed.letterSpacing;
+        measureEl.style.lineHeight = `${lineHeight}px`;
+        measureEl.style.whiteSpace = 'pre-wrap';
+        measureEl.style.width = `${Math.max(80, width - 2)}px`;
+        const limit = lineHeight * maxLines;
+        const fits = (value) => {
+          measureEl.textContent = value;
+          return measureEl.scrollHeight <= limit + 1 || measureEl.getBoundingClientRect().height <= limit + 1;
+        };
+        let best = '';
+        if (fits(text)) {
+          best = text;
+        } else {
+          let low = 1;
+          let high = text.length;
+          while (low <= high) {
+            const middle = Math.floor((low + high) / 2);
+            const slice = `${text.slice(0, middle).replace(/\s+$/, '')}…`;
+            if (fits(slice)) {
+              best = slice;
+              low = middle + 1;
+            } else {
+              high = middle - 1;
+            }
+          }
+        }
+        measureEl.style.whiteSpace = 'pre';
+        measureEl.style.width = '';
+        measureEl.style.lineHeight = '';
+        return best;
       };
 
       /** The caret's viewport rectangle, or null when there is no live caret. */
@@ -584,15 +635,23 @@ window.__ModuleLoader__.load({
         return rect;
       };
 
-      /** Clip the continuation so it and the key cap stay on the caret's line. */
-      const fitToLine = (paragraph, text) => {
+      /** Lay the continuation out at the caret: same line when it fits, next line otherwise. */
+      const layoutGhost = (paragraph, text, rect, afterText = '') => {
         const maxChars = Number.isFinite(config.maxSuffixChars) ? config.maxSuffixChars : DEFAULTS.maxSuffixChars;
-        let candidate = text.length > maxChars ? `${text.slice(0, maxChars)}…` : text;
-        const rect = caretRect();
-        if (!rect) return candidate;
-        const budget = paragraph.getBoundingClientRect().right - rect.left - BADGE_SPACE;
-        if (budget <= 8) return '';
-        if (measure(paragraph, candidate) <= budget) return candidate;
+        const candidate = text.length > maxChars ? `${text.slice(0, maxChars)}…` : text;
+        const box = paragraph.getBoundingClientRect();
+        const rightLimit = box.right - BADGE_SPACE;
+        const lineHeight = Math.max(16, Math.round(rect.height || box.height || 20));
+        let left = rect.left;
+        let top = rect.top;
+        let budget = rightLimit - left;
+        if (budget < MIN_SUFFIX) {
+          left = box.left;
+          top = rect.bottom;
+          budget = rightLimit - left;
+        }
+        if (budget <= 8) return { shown: '', left, top, lineHeight };
+        if (measure(paragraph, candidate) <= budget) return { shown: candidate, left, top, lineHeight };
         let low = 1;
         let high = candidate.length;
         let best = '';
@@ -606,7 +665,13 @@ window.__ModuleLoader__.load({
             high = middle - 1;
           }
         }
-        return best;
+        if (afterText.trim() === '' && budget >= 120) {
+          const wrapped = fitWrapped(paragraph, text, budget, lineHeight, 2);
+          if (wrapped && wrapped.length > best.length) {
+            return { shown: wrapped, left, top, lineHeight, wrap: true, width: budget, lines: 2 };
+          }
+        }
+        return { shown: best, left, top, lineHeight };
       };
 
       const hideTouchTargets = () => {
@@ -628,10 +693,16 @@ window.__ModuleLoader__.load({
           hideTouchTargets();
           return;
         }
-        const width = measure(paragraph, state.shown);
+        const ghostRect = suffixEl.getBoundingClientRect();
+        const width = ghostRect.width || measure(paragraph, state.shown);
         badge.hidden = false;
-        badge.style.left = `${Math.round(rect.left + width + 6)}px`;
-        badge.style.top = `${Math.round(rect.top + rect.height / 2)}px`;
+        if (state.layout && state.layout.wrap) {
+          badge.style.left = `${Math.round(ghostRect.left)}px`;
+          badge.style.top = `${Math.round(ghostRect.bottom + 10)}px`;
+        } else {
+          badge.style.left = `${Math.round(ghostRect.left + width + 6)}px`;
+          badge.style.top = `${Math.round(ghostRect.top + ghostRect.height / 2)}px`;
+        }
 
         // Phones have no Tab key: the faded continuation and its key cap become
         // one tap target, with a floating chip as the fallback when that target
@@ -643,10 +714,10 @@ window.__ModuleLoader__.load({
         const badgeWidth = badge.getBoundingClientRect().width || 30;
         const tapWidth = Math.max(44, Math.round(width + badgeWidth + 16));
         tap.hidden = false;
-        tap.style.left = `${Math.round(rect.left - 4)}px`;
-        tap.style.top = `${Math.round(rect.top - 6)}px`;
+        tap.style.left = `${Math.round(ghostRect.left - 4)}px`;
+        tap.style.top = `${Math.round(ghostRect.top - 3)}px`;
         tap.style.width = `${tapWidth}px`;
-        tap.style.height = `${Math.round(rect.height + 12)}px`;
+        tap.style.height = `${Math.round(ghostRect.height + 6)}px`;
         pill.hidden = false;
 
         const card = state.anchor.closest('[data-composer-card]') || state.anchor;
@@ -695,11 +766,11 @@ window.__ModuleLoader__.load({
         state.ghost = '';
         state.shown = '';
         state.anchor = null;
+        state.layout = null;
         badge.hidden = true;
+        suffixEl.hidden = true;
+        suffixEl.textContent = '';
         hideTouchTargets();
-        for (const paragraph of document.querySelectorAll('[data-composer-input] p[data-ghost-suffix]')) {
-          paragraph.removeAttribute('data-ghost-suffix');
-        }
       };
 
       const cancelPending = () => {
@@ -716,12 +787,41 @@ window.__ModuleLoader__.load({
       const showGhost = (composer, text) => {
         if (!text || !caretAtEnd(composer)) return;
         const last = composer.querySelector('p:last-child');
-        if (!last) return;
-        const shown = fitToLine(last, text);
-        if (!shown) return;
-        last.setAttribute('data-ghost-suffix', shown);
+        const rect = caretRect();
+        if (!last || !rect) return;
+        let afterText = '';
+        const selection = document.getSelection();
+        if (selection && selection.isCollapsed && selection.rangeCount > 0) {
+          try {
+            const caret = selection.getRangeAt(0).cloneRange();
+            const whole = document.createRange();
+            whole.selectNodeContents(last);
+            const toCaret = document.createRange();
+            toCaret.setStart(whole.startContainer, whole.startOffset);
+            toCaret.setEnd(caret.endContainer, caret.endOffset);
+            afterText = (last.textContent ?? '').slice(toCaret.toString().length);
+          } catch {
+            afterText = '';
+          }
+        }
+        const layout = layoutGhost(last, text, rect, afterText);
+        if (!layout.shown) return;
+        const computed = window.getComputedStyle(last);
+        suffixEl.style.fontFamily = computed.fontFamily;
+        suffixEl.style.fontSize = computed.fontSize;
+        suffixEl.style.fontWeight = computed.fontWeight;
+        suffixEl.style.letterSpacing = computed.letterSpacing;
+        suffixEl.style.lineHeight = `${layout.lineHeight}px`;
+        suffixEl.style.height = `${layout.lineHeight * (layout.wrap ? layout.lines : 1)}px`;
+        suffixEl.style.whiteSpace = layout.wrap ? 'pre-wrap' : 'pre';
+        suffixEl.style.width = layout.wrap ? `${Math.round(layout.width)}px` : '';
+        suffixEl.style.left = `${Math.round(layout.left)}px`;
+        suffixEl.style.top = `${Math.round(layout.top)}px`;
+        suffixEl.textContent = layout.shown;
+        suffixEl.hidden = false;
         state.ghost = text;
-        state.shown = shown;
+        state.shown = layout.shown;
+        state.layout = layout;
         state.anchor = composer;
         positionBadge();
       };

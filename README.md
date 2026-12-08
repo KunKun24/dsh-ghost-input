@@ -2,7 +2,7 @@
 
 [**简体中文**](README.md) · [English](README.en.md)
 
-![version](https://img.shields.io/badge/version-0.3.0-blue)
+![version](https://img.shields.io/badge/version-0.4.0-blue)
 ![license](https://img.shields.io/badge/license-MIT-2ea44f)
 ![dsh](https://img.shields.io/badge/DSH-%E2%89%A50.2.0--rc.2-6f42c1)
 ![AIGC](https://img.shields.io/badge/AIGC-assisted-ff9f43)
@@ -22,7 +22,7 @@
 
 ## 功能
 
-- **行内续写**：灰字接在光标后，最多显示约 80 字，超出按行宽截断
+- **行内续写**：灰字接在光标后，最多显示约 80 字；光标停在草稿末尾时较长的续写会折成两行，光标在句中则按行宽截断
 - **轻提示**：灰字后浮一个小 `Tab` 键帽（可改成任意文字），提示按键收下
 - **收下 / 丢弃**：`Tab` 收下并落光标到末尾；`Esc`、继续打字、移动光标、切会话立即丢弃
 - **只在该出现时出现**：光标在草稿末尾、无选中、非输入法拼写中；`/` 与 `@` 开头跳过

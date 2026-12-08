@@ -2,7 +2,7 @@
 
 [**简体中文**](README.md) · [English](README.en.md)
 
-![version](https://img.shields.io/badge/version-0.3.0-blue)
+![version](https://img.shields.io/badge/version-0.4.0-blue)
 ![license](https://img.shields.io/badge/license-MIT-2ea44f)
 ![dsh](https://img.shields.io/badge/DSH-%E2%89%A50.2.0--rc.2-6f42c1)
 ![AIGC](https://img.shields.io/badge/AIGC-assisted-ff9f43)
@@ -22,7 +22,7 @@ It continues **your sentence**, not the next thing you should ask, and it reads 
 
 ## Features
 
-- **Inline continuation** at the caret, up to ~80 characters, truncated to the line width
+- **Inline continuation** at the caret, up to ~80 characters; long continuations wrap to two lines when the caret is at the end of the draft, and truncate to the line width when it is mid-line
 - **Subtle hint**: a small `Tab` key cap after the ghost text (the label is configurable)
 - **Accept / dismiss**: `Tab` accepts and moves the caret to the end; `Esc`, typing, moving the caret or switching sessions discards
 - **Only when it makes sense**: caret at the end, no selection, no IME composition; skipped when the draft starts with `/` or `@`
